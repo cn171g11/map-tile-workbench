@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>全球免费免 Key 地图瓦片 URL 全量参考与部署教程</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Utilitarian · Technical Reference & Deployment Guide · Answer-first compact hero · Summary table → Provider URL catalogs (zero Carto) → Zoom range SVG chart → Deployment guide (local/GitHub Pages/Cloudflare/Nginx) → Sources · Inter + Noto Sans SC + JetBrains Mono · Crisp white (#FFFFFF) + cobalt (#2563EB / #1E40AF) + teal (#0F766E) + amber (#B45309) · 0px radius · Emphasis: 3-column metrics strip · Signature: Full provider zoom & scheme comparison */
+
+    :root {
+      --pad-x: clamp(24px, 10.4vw, 112px);
+      --paper: #FFFFFF;
+      --ink: #0F172A;
+      --ink2: #334155;
+      --mute: #475569;
+      --hair: #CBD5E1;
+      --hair-light: #E2E8F0;
+      --surface-subtle: #F8FAFC;
+      --accent: #2563EB;
+      --accent-text: #1E40AF;
+      --accent-2: #0F766E;
+      --accent-2-text: #115E59;
+      --accent-3: #B45309;
+      --accent-3-text: #92400E;
+      --font-sans: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 56px var(--pad-x) 88px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    h1, h2, h3, h4, p, ul, ol, dl, figure, pre { margin: 0; }
+
+    /* Hero */
+    .hero {
+      padding-bottom: 36px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    h1 {
+      font-size: clamp(32px, 4.2vw, 48px);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      color: var(--ink);
+      text-wrap: pretty;
+      max-width: 24ch;
+    }
+
+    .deck {
+      margin-top: 16px;
+      font-size: 17px;
+      line-height: 1.6;
+      color: var(--ink2);
+      max-width: 68ch;
+    }
+
+    .kpi-strip {
+      margin-top: 32px;
+      padding-top: 20px;
+      border-top: 1px solid var(--hair);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .kpi-num {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--accent-text);
+      white-space: nowrap;
+    }
+
+    .kpi-desc {
+      margin-top: 6px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--mute);
+    }
+
+    /* Sections */
+    .sec {
+      margin-top: 64px;
+    }
+
+    h2 {
+      font-size: clamp(22px, 2.6vw, 28px);
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      font-weight: 700;
+      color: var(--ink);
+      text-wrap: pretty;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--hair);
+    }
+
+    h3 {
+      font-size: 18px;
+      line-height: 1.35;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 36px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .provider-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-text);
+      white-space: nowrap;
+    }
+    .provider-tag.baidu { color: var(--accent-3-text); }
+    .provider-tag.tencent, .provider-tag.wgs { color: var(--accent-2-text); }
+
+    .sec-intro {
+      margin-top: 16px;
+      font-size: 16px;
+      color: var(--ink2);
+      max-width: 68ch;
+    }
+
+    /* Open tables */
+    .table-wrap {
+      margin-top: 24px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    thead th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--ink);
+      vertical-align: bottom;
+    }
+
+    tbody td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--hair-light);
+      color: var(--ink2);
+      vertical-align: top;
+    }
+
+    tbody td.col-key {
+      font-weight: 600;
+      color: var(--ink);
+      min-width: 130px;
+    }
+
+    td.num {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink);
+      background: var(--surface-subtle);
+      padding: 1px 5px;
+      border-bottom: 1px solid var(--hair);
+    }
+
+    pre {
+      margin-top: 12px;
+      padding: 14px 16px;
+      background: #0F172A;
+      color: #F8FAFC;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      overflow-x: auto;
+      border-left: 3px solid var(--accent);
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border: none;
+      font-size: inherit;
+    }
+
+    /* Figures & SVGs */
+    figure {
+      margin-top: 28px;
+      width: 100%;
+    }
+
+    .fig-title {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--ink);
+      margin-bottom: 12px;
+      text-wrap: pretty;
+    }
+
+    figure svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    figcaption {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--mute);
+    }
+
+    .svg-bar-group {
+      transition: opacity 0.15s ease;
+    }
+    svg:hover .svg-bar-group:not(:hover) {
+      opacity: 0.45;
+    }
+
+    /* Open URL catalog rows */
+    .url-catalog {
+      margin-top: 8px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .url-row {
+      display: grid;
+      grid-template-columns: 200px minmax(0, 1fr);
+      gap: 8px 24px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--hair-light);
+    }
+
+    .url-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.45;
+    }
+
+    .url-meta {
+      display: block;
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--mute);
+    }
+
+    .url-body { min-width: 0; }
+
+    .url-code {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--accent-text);
+      background: var(--surface-subtle);
+      padding: 8px 10px;
+      border-left: 3px solid var(--accent);
+      overflow-wrap: anywhere;
+      word-break: break-all;
+    }
+
+    .url-code.baidu {
+      color: var(--accent-3-text);
+      border-left-color: var(--accent-3);
+    }
+
+    .url-code.teal {
+      color: var(--accent-2-text);
+      border-left-color: var(--accent-2);
+    }
+
+    .url-note {
+      margin-top: 5px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink2);
+    }
+
+    /* Deploy steps */
+    .step-list {
+      margin-top: 20px;
+      padding-left: 0;
+      list-style: none;
+      counter-reset: deploy;
+    }
+
+    .step-list li {
+      position: relative;
+      padding: 16px 0 18px 42px;
+      border-bottom: 1px solid var(--hair-light);
+      counter-increment: deploy;
+    }
+
+    .step-list li::before {
+      content: counter(deploy);
+      position: absolute;
+      left: 0;
+      top: 16px;
+      width: 28px;
+      height: 28px;
+      background: var(--ink);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+    }
+
+    .step-list h4 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .step-list p {
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--ink2);
+      max-width: 72ch;
+    }
+
+    /* Three-column open strip */
+    .three-col {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+    }
+
+    .col-item {
+      padding-top: 16px;
+      border-top: 2px solid var(--ink);
+    }
+    .col-item.accent { border-top-color: var(--accent); }
+    .col-item.teal { border-top-color: var(--accent-2); }
+    .col-item.amber { border-top-color: var(--accent-3); }
+
+    .col-item h4 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .col-item p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--ink2);
+    }
+
+    .callout {
+      margin-top: 28px;
+      padding: 16px 0 16px 20px;
+      border-left: 3px solid var(--accent-2);
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--ink);
+      max-width: 70ch;
+    }
+
+    .sources-list {
+      margin-top: 18px;
+      padding-left: 20px;
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--ink2);
+    }
+    .sources-list li { margin-bottom: 8px; }
+    .sources-list a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    @media screen and (max-width: 820px) {
+      .kpi-strip { grid-template-columns: 1fr; gap: 16px; }
+      .url-row { grid-template-columns: 1fr; }
+      .three-col { grid-template-columns: 1fr; gap: 20px; }
+    }
+
+    @media print {
+      @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+      :root { --pad-x: 4mm; }
+      html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+      *:not(.img-wrap) { overflow: visible !important; }
+      * { white-space: normal !important; }
+      section, .sec, .sec-s { margin-top: 32px !important; }
+      table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+      thead { display: table-header-group; }
+      tfoot { display: table-row-group; }
+      th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+      img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+      pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+      tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child), .url-row, .col-item, .kpi-strip { break-inside: avoid; }
+      h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+      p { orphans: 3; widows: 3; }
+      main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+    }
+
+    /* 页面互跳 */
+    .xnav {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 24px;
+    }
+    .xnav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .xnav-link:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="xnav">
+      <a class="xnav-link" href="leaflet.html" title="打开多源瓦片叠加工作台">
+        <span>打开瓦片叠加工作台</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+
+    <header class="hero">
+      <h1>免费免 Key 地图瓦片 URL 全量参考与部署教程</h1>
+      <p class="deck">
+        汇总当前工作台已集成的全部免 API Key 底图与叠加层 URL 模板（已剔除需密钥的 Carto 系列），覆盖高德、腾讯、百度、Google、Esri / ArcGIS Online、OSM 生态与日本国土地理院 GSI 七大体系，并附带从本地 HTTP 启动、GitHub Pages / Cloudflare Pages 托管到 Nginx 反向代理缓存的完整部署方案。
+      </p>
+      <div class="kpi-strip">
+        <div>
+          <div class="kpi-num">7 大服务商</div>
+          <div class="kpi-desc">涵盖国内三巨头、Google、Esri、OSM 生态与日本 GSI 官方地理院瓦片。</div>
+        </div>
+        <div>
+          <div class="kpi-num">38+ 底图 · 17 叠层</div>
+          <div class="kpi-desc">含卫星、地形、交通、铁路、海图、纯白/纯黑及多语种道路注记层。</div>
+        </div>
+        <div>
+          <div class="kpi-num">0 API Key</div>
+          <div class="kpi-desc">全部为公开可调用地址；标注了 Referer 校验与代理建议避免 403 报错。</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="sec">
+      <h2>七大服务商坐标系、路径规则与稳定性总览</h2>
+      <p class="sec-intro">
+        在前端统一叠加多源图层前，先确认每家服务商的坐标系、瓦片行列顺序以及是否校验 <code>Referer</code>。其中 Esri 与日本 GSI 官方允许无 Key 跨域访问，OSM 官方服务器会严格拦截无有效 <code>Referer</code> 的请求。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>服务商体系</th>
+              <th>坐标系</th>
+              <th>URL 路径顺序</th>
+              <th>有效层级</th>
+              <th>Referer / 接入限制</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="col-key">高德地图</td>
+              <td>GCJ-02</td>
+              <td class="num">x, y, z (XYZ)</td>
+              <td class="num">1–19 / 卫星 1–18</td>
+              <td>通常直连可用，无官方 SLA</td>
+            </tr>
+            <tr>
+              <td class="col-key">腾讯地图</td>
+              <td>GCJ-02</td>
+              <td class="num">TMS ry + x&gt;&gt;4</td>
+              <td class="num">1–18 / 地形 1–15</td>
+              <td>部分接口校验 <code>map.qq.com</code> Referer</td>
+            </tr>
+            <tr>
+              <td class="col-key">百度地图</td>
+              <td>BD-09 / BD-09MC</td>
+              <td class="num">中心原点（负索引）</td>
+              <td class="num">3–18</td>
+              <td>并发高会限流；矢量须用 <code>qt=tile</code></td>
+            </tr>
+            <tr>
+              <td class="col-key">Google（非官方）</td>
+              <td>GCJ-02 (gl=cn) / WGS-84</td>
+              <td class="num">x, y, z (XYZ)</td>
+              <td class="num">0–20 / 地形 0–16</td>
+              <td>非官方公共入口，存在限流风险</td>
+            </tr>
+            <tr>
+              <td class="col-key">Esri / ArcGIS</td>
+              <td>WGS-84</td>
+              <td class="num">{z}/{y}/{x}（注意顺序）</td>
+              <td class="num">0–18</td>
+              <td>允许无 Referer，预览环境最稳定</td>
+            </tr>
+            <tr>
+              <td class="col-key">OSM 生态</td>
+              <td>WGS-84</td>
+              <td class="num">{z}/{x}/{y} (XYZ)</td>
+              <td class="num">0–20（因镜像而异）</td>
+              <td>官方域名拦截空 Referer / file://（403）</td>
+            </tr>
+            <tr>
+              <td class="col-key">日本国土地理院 GSI</td>
+              <td>WGS-84</td>
+              <td class="num">{z}/{x}/{y} (XYZ)</td>
+              <td class="num">2–18（标高 5–15）</td>
+              <td>官方免费开放，需注明来源署名</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>全部免费免 Key 瓦片 URL 清单</h2>
+      <p class="sec-intro">
+        下述 URL 模板可直接复制到 Leaflet、OpenLayers、QGIS 或工作台中使用。对于腾讯 <code>ry</code> 需按 <code>2^z - 1 - y</code> 反转；对于 Esri 请务必留意 <code>{z}/{y}/{x}</code> 的行列颠倒顺序。
+      </p>
+
+      <!-- Amap -->
+      <h3>高德地图（AutoNavi）<span class="provider-tag">GCJ-02 · {s} = 01, 02, 03, 04</span></h3>
+      <div class="url-catalog">
+        <div class="url-row">
+          <div class="url-label">矢量简图（中文）<span class="url-meta">底图 · style=7 · z 1–19</span></div>
+          <div class="url-body"><code class="url-code">https://webrd{s}.is.autonavi.com/appmaptile?lang=zh_cn&amp;size=1&amp;scale=1&amp;style=7&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">矢量详图（中文）<span class="url-meta">底图 · style=8 · z 1–19</span></div>
+          <div class="url-body"><code class="url-code">https://webrd{s}.is.autonavi.com/appmaptile?lang=zh_cn&amp;size=1&amp;scale=1&amp;style=8&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">矢量简图（英文注记）<span class="url-meta">底图 · lang=en · z 1–19</span></div>
+          <div class="url-body"><code class="url-code">https://webrd{s}.is.autonavi.com/appmaptile?lang=en&amp;size=1&amp;scale=1&amp;style=7&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">卫星影像（纯底图）<span class="url-meta">底图 · style=6 · z 1–18</span></div>
+          <div class="url-body"><code class="url-code">https://webst{s}.is.autonavi.com/appmaptile?style=6&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">道路纯图（无注记）<span class="url-meta">底图 · ltype=2</span></div>
+          <div class="url-body"><code class="url-code">https://wprd{s}.is.autonavi.com/appmaptile?lang=zh_cn&amp;size=1&amp;style=7&amp;scl=1&amp;ltype=2&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">影像透明注记层<span class="url-meta">叠层 · webst style=8</span></div>
+          <div class="url-body"><code class="url-code">https://webst{s}.is.autonavi.com/appmaptile?x={x}&amp;y={y}&amp;z={z}&amp;lang=zh_cn&amp;size=1&amp;scale=1&amp;style=8</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">纯道路透明 / 纯地标<span class="url-meta">叠层 · ltype=11 / 4</span></div>
+          <div class="url-body"><code class="url-code">https://wprd{s}.is.autonavi.com/appmaptile?lang=zh_cn&amp;size=1&amp;scl=1&amp;style=8&amp;ltype=11&amp;x={x}&amp;y={y}&amp;z={z}</code>
+            <p class="url-note">将 <code>ltype=11</code> 替换为 <code>ltype=4</code> 即可切换为纯地标注记层。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">实时路况（透明）<span class="url-meta">叠层 · trafficengine</span></div>
+          <div class="url-body"><code class="url-code">https://tm.amap.com/trafficengine/mapabc/traffictile?v=1.0&amp;t=1&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+      </div>
+
+      <!-- Tencent -->
+      <h3>腾讯地图（Tencent）<span class="provider-tag tencent">GCJ-02 · TMS · {s} = 0–3</span></h3>
+      <div class="url-catalog">
+        <div class="url-row">
+          <div class="url-label">矢量底图与注记<span class="url-meta">styleid = 8 / 1 / 2 / 4 / 3</span></div>
+          <div class="url-body"><code class="url-code teal">https://rt{s}.map.gtimg.com/tile?z={z}&amp;x={x}&amp;y={ry}&amp;type=vector&amp;styleid=8</code>
+            <p class="url-note"><code>8</code> 标准底图，<code>1</code> 简图，<code>2</code> 灰调，<code>4</code> 蓝调深色，<code>3</code> 灰调扩展/透明注记叠层。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">卫星影像（16×16 目录）<span class="url-meta">底图 · sateTiles · z 3–18</span></div>
+          <div class="url-body"><code class="url-code teal">https://p{s}.map.gtimg.com/sateTiles/{z}/{x&gt;&gt;4}/{ry&gt;&gt;4}/{x}_{ry}.jpg</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">地形晕渲（16×16 目录）<span class="url-meta">底图 · demTiles · z 1–15</span></div>
+          <div class="url-body"><code class="url-code teal">https://p{s}.map.gtimg.com/demTiles/{z}/{x&gt;&gt;4}/{ry&gt;&gt;4}/{x}_{ry}.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- Baidu -->
+      <h3>百度地图（Baidu）<span class="provider-tag baidu">BD-09MC · {s} = 0–3</span></h3>
+      <div class="url-catalog">
+        <div class="url-row">
+          <div class="url-label">矢量标准底图（pl）<span class="url-meta">推荐 maponline · qt=tile</span></div>
+          <div class="url-body"><code class="url-code baidu">https://maponline{s}.bdimg.com/tile/?qt=tile&amp;x={x}&amp;y={y}&amp;z={z}&amp;styles=pl&amp;scaler=1&amp;udt=20250101</code>
+            <p class="url-note">务必使用栅格参数 <code>qt=tile</code>；备用回退域名：<code>https://online{s}.map.bdimg.com/tile/?qt=tile&amp;...</code>。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">卫星影像底图<span class="url-meta">shangetu / starpic · z 3–18</span></div>
+          <div class="url-body"><code class="url-code baidu">https://shangetu{s}.map.bdimg.com/it/u=x={x};y={y};z={z};v=009;type=sate&amp;fm=46</code>
+            <p class="url-note">备用新版地址：<code>https://maponline{s}.bdimg.com/starpic/?qt=satepc&amp;u=x={x};y={y};z={z};v=009;type=sate&amp;fm=46</code>。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">道路注记叠层（sl）<span class="url-meta">透明叠层 · 推荐配合卫星图</span></div>
+          <div class="url-body"><code class="url-code baidu">https://maponline{s}.bdimg.com/tile/?qt=tile&amp;x={x}&amp;y={y}&amp;z={z}&amp;styles=sl&amp;v=020&amp;udt=20250101</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">12 种预设主题底图<span class="url-meta">历史接口 · {s} = 0–2</span></div>
+          <div class="url-body"><code class="url-code baidu">https://api{s}.map.bdimg.com/customimage/tile?&amp;x={x}&amp;y={y}&amp;z={z}&amp;scale=1&amp;udt=20250101&amp;customid=midnight</code>
+            <p class="url-note"><code>customid</code> 可选：<code>normal</code>、<code>googlelite</code>、<code>dark</code>、<code>midnight</code>、<code>grayscale</code>、<code>hardedge</code>、<code>light</code>、<code>redalert</code>、<code>grassgreen</code>、<code>pink</code>、<code>darkgreen</code>、<code>bluish</code>。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Google -->
+      <h3>Google 地图（非官方免 Key）<span class="provider-tag">{s} = 0, 1, 2, 3</span></h3>
+      <div class="url-catalog">
+        <div class="url-row">
+          <div class="url-label">街道地图（中文）<span class="url-meta">GCJ-02 (gl=cn) · z 0–20</span></div>
+          <div class="url-body"><code class="url-code">https://mt{s}.google.com/vt/lyrs=m&amp;hl=zh-CN&amp;gl=cn&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">卫星影像（无注记）<span class="url-meta">WGS-84 · z 0–20</span></div>
+          <div class="url-body"><code class="url-code">https://mt{s}.google.com/vt/lyrs=s&amp;x={x}&amp;y={y}&amp;z={z}</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">混合卫星 / 地形 / 淡色<span class="url-meta">lyrs = y / p / t / r</span></div>
+          <div class="url-body"><code class="url-code">https://mt{s}.google.com/vt/lyrs=y&amp;hl=zh-CN&amp;gl=cn&amp;x={x}&amp;y={y}&amp;z={z}</code>
+            <p class="url-note">替换 <code>lyrs</code> 参数：<code>y</code> 混合卫星（带路网）、<code>p</code> 地形图（含注记）、<code>t</code> 纯地形晕渲（WGS-84）、<code>r</code> 淡色道路图、<code>h</code> 透明纯路网注记叠加层。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Esri -->
+      <h3>Esri / ArcGIS Online（官方免 Key）<span class="provider-tag wgs">WGS-84 · 注意 {z}/{y}/{x}</span></h3>
+      <div class="url-catalog">
+        <div class="url-row">
+          <div class="url-label">街道 / 影像 / 地形<span class="url-meta">底图 · z 0–18</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}</code>
+            <p class="url-note">将 <code>World_Street_Map</code> 替换为 <code>World_Imagery</code>（高清卫星）、<code>World_Topo_Map</code>（地形）、<code>NatGeo_World_Map</code>（国家地理）即可。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">浅灰 / 深灰底图<span class="url-meta">Canvas · z 0–16</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}</code>
+            <p class="url-note">深色版本将 <code>Light</code> 替换为 <code>Dark</code>。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">自然 / 海洋 / 晕渲地形<span class="url-meta">底图 · z 0–8 / 13</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://server.arcgisonline.com/arcgis/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}</code>
+            <p class="url-note">自然地理：<code>World_Physical_Map/MapServer/tile/{z}/{y}/{x}</code>；晕渲地形：<code>World_Terrain_Base/MapServer/tile/{z}/{y}/{x}</code>。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">透明参考叠加层（4 套）<span class="url-meta">叠层 · Reference</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}</code>
+            <p class="url-note">另含境界地名 <code>Reference/World_Boundaries_and_Places_Alternate</code>、浅灰注记 <code>Canvas/World_Light_Gray_Reference</code>、海洋注记 <code>Ocean/World_Ocean_Reference</code>。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- OSM Ecosystem -->
+      <h3>OSM 主流生态底图与专题叠层（已剔除 Carto）<span class="provider-tag wgs">WGS-84 · {s} = a, b, c</span></h3>
+      <div class="url-catalog">
+        <div class="url-row">
+          <div class="url-label">OSM Standard (Mapnik)<span class="url-meta">底图 · z 0–19 · 需 Referer</span></div>
+          <div class="url-body"><code class="url-code teal">https://tile.openstreetmap.org/{z}/{x}/{y}.png</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">OSM France (osmfr)<span class="url-meta">底图 · z 0–20</span></div>
+          <div class="url-body"><code class="url-code teal">https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">OpenTopoMap 地形<span class="url-meta">底图 · z 0–17</span></div>
+          <div class="url-body"><code class="url-code teal">https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">CyclOSM 骑行地图<span class="url-meta">底图 · z 0–19</span></div>
+          <div class="url-body"><code class="url-code teal">https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">OSM Humanitarian (HOT)<span class="url-meta">底图 · z 0–19</span></div>
+          <div class="url-body"><code class="url-code teal">https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png</code></div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">OSM DE / ÖPNVKarte<span class="url-meta">德语风格 / 公共交通</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://tile.openstreetmap.de/{z}/{x}/{y}.png</code>
+            <p class="url-note">公共交通专题底图：<code>https://tileserver.memomaps.de/tilegen/{z}/{x}/{y}.png</code>（z 0–18）。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">海图 / 徒步 / 骑行叠层<span class="url-meta">透明叠层 · z 0–18</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png</code>
+            <p class="url-note">徒步：<code>https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png</code>；骑行：<code>https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png</code>。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">OpenRailwayMap 铁路网<span class="url-meta">透明叠层 · z 0–19</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png</code>
+            <p class="url-note">将 <code>standard</code> 替换为 <code>maxspeed</code>（限速）或 <code>electrified</code>（电气化）即可切换铁路专题。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Japan GSI -->
+      <h3>日本国土地理院（GSI 地理院タイル）<span class="provider-tag wgs">WGS-84 · 官方免费免 Key</span></h3>
+      <div class="url-catalog">
+        <div class="url-row">
+          <div class="url-label">标准 / 淡色 / 白地图<span class="url-meta">PNG · 日本全境</span></div>
+          <div class="url-body">
+            <code class="url-code teal">https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png</code>
+            <p class="url-note">将 <code>std</code> 替换为 <code>pale</code>（淡色，z 5–18）、<code>blank</code>（白地图，z 5–14）或 <code>relief</code>（色别标高图，z 5–15）。</p>
+          </div>
+        </div>
+        <div class="url-row">
+          <div class="url-label">全国最新航空写真<span class="url-meta">JPEG · seamlessphoto</span></div>
+          <div class="url-body"><code class="url-code teal">https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg</code></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>主要底图有效缩放层级对比</h2>
+      <p class="sec-intro">
+        Leaflet / MapLibre 接入时请按各图层的实际最大有效层级配置 <code>maxNativeZoom</code>，允许前端对更高级别做自动拉伸（overzoom），避免出现 404 或空白占位图。
+      </p>
+      <figure>
+        <div class="fig-title">Google 与 OSM France 最高支持到 20 级，Esri 自然地理与腾讯地形上限最低</div>
+        <svg viewBox="0 0 700 320" width="100%" role="img" aria-label="七大服务商有效缩放层级对比图">
+          <g font-family="JetBrains Mono, monospace" font-size="12" fill="#475569">
+            <line x1="175" y1="36" x2="175" y2="278" stroke="#CBD5E1" stroke-width="1"/>
+            <line x1="290" y1="36" x2="290" y2="278" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="405" y1="36" x2="405" y2="278" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="520" y1="36" x2="520" y2="278" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="635" y1="36" x2="635" y2="278" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="175" y="298" text-anchor="middle">z=0</text>
+            <text x="290" y="298" text-anchor="middle">z=5</text>
+            <text x="405" y="298" text-anchor="middle">z=10</text>
+            <text x="520" y="298" text-anchor="middle">z=15</text>
+            <text x="635" y="298" text-anchor="middle">z=20</text>
+          </g>
+          <text x="405" y="20" text-anchor="middle" font-family="Inter, Noto Sans SC, sans-serif" font-size="12" fill="#475569">有效缩放层级（Zoom Level）</text>
+
+          <g class="svg-bar-group">
+            <title>Google 街道 / 卫星 / OSM France：z=0 至 z=20</title>
+            <text x="165" y="60" text-anchor="end" font-family="Inter, Noto Sans SC, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Google / OSM France</text>
+            <rect x="175" y="44" width="460" height="22" fill="#2563EB"/>
+            <text x="643" y="60" font-family="JetBrains Mono, monospace" font-size="12" fill="#1E40AF">0–20</text>
+          </g>
+          <g class="svg-bar-group">
+            <title>高德矢量：z=1 至 z=19</title>
+            <text x="165" y="94" text-anchor="end" font-family="Inter, Noto Sans SC, sans-serif" font-size="13" font-weight="600" fill="#0F172A">高德矢量 / OSM Std</text>
+            <rect x="198" y="78" width="414" height="22" fill="#2563EB" fill-opacity="0.72"/>
+            <text x="620" y="94" font-family="JetBrains Mono, monospace" font-size="12" fill="#1E40AF">1–19</text>
+          </g>
+          <g class="svg-bar-group">
+            <title>Esri 街道 / 卫星 / 腾讯矢量 / GSI 标准：z=1 至 z=18</title>
+            <text x="165" y="128" text-anchor="end" font-family="Inter, Noto Sans SC, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Esri / 腾讯 / GSI</text>
+            <rect x="198" y="112" width="391" height="22" fill="#0F766E"/>
+            <text x="597" y="128" font-family="JetBrains Mono, monospace" font-size="12" fill="#115E59">1–18</text>
+          </g>
+          <g class="svg-bar-group">
+            <title>百度矢量 / 卫星：z=3 至 z=18</title>
+            <text x="165" y="162" text-anchor="end" font-family="Inter, Noto Sans SC, sans-serif" font-size="13" font-weight="600" fill="#0F172A">百度矢量 / 卫星</text>
+            <rect x="244" y="146" width="345" height="22" fill="#B45309"/>
+            <text x="597" y="162" font-family="JetBrains Mono, monospace" font-size="12" fill="#92400E">3–18</text>
+          </g>
+          <g class="svg-bar-group">
+            <title>OpenTopoMap：z=0 至 z=17</title>
+            <text x="165" y="196" text-anchor="end" font-family="Inter, Noto Sans SC, sans-serif" font-size="13" font-weight="600" fill="#0F172A">OpenTopoMap</text>
+            <rect x="175" y="180" width="391" height="22" fill="#0F766E" fill-opacity="0.72"/>
+            <text x="574" y="196" font-family="JetBrains Mono, monospace" font-size="12" fill="#115E59">0–17</text>
+          </g>
+          <g class="svg-bar-group">
+            <title>腾讯地形 demTiles：z=1 至 z=15</title>
+            <text x="165" y="230" text-anchor="end" font-family="Inter, Noto Sans SC, sans-serif" font-size="13" font-weight="600" fill="#0F172A">腾讯地形 / GSI 标高</text>
+            <rect x="198" y="214" width="322" height="22" fill="#0F766E" fill-opacity="0.5"/>
+            <text x="528" y="230" font-family="JetBrains Mono, monospace" font-size="12" fill="#115E59">1–15</text>
+          </g>
+          <g class="svg-bar-group">
+            <title>Esri World Physical：z=0 至 z=8</title>
+            <text x="165" y="264" text-anchor="end" font-family="Inter, Noto Sans SC, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Esri 自然地理</text>
+            <rect x="175" y="248" width="184" height="22" fill="#475569"/>
+            <text x="367" y="264" font-family="JetBrains Mono, monospace" font-size="12" fill="#334155">0–8</text>
+          </g>
+        </svg>
+        <figcaption>单位：瓦片缩放级别（z）。范围按各服务商公开说明及社区实测整理。</figcaption>
+      </figure>
+    </section>
+
+    <section class="sec">
+      <h2>从零部署 Leaflet 多源瓦片工作台教程</h2>
+      <p class="sec-intro">
+        <code>china-map-explorer.html</code> 为单文件纯前端应用，无需构建打包（<code>npm</code> / <code>webpack</code>）。切勿直接双击用 <code>file://</code> 打开，否则 OSM 官方瓦片会因缺少 HTTP <code>Referer</code> 而返回 403。推荐按以下任一方式部署。
+      </p>
+
+      <ol class="step-list">
+        <li>
+          <h4>本地开发与调试（10 秒启动 HTTP 服务）</h4>
+          <p>将导出的 HTML 放入一个空目录并重命名为 <code>index.html</code>，然后任选 Python 或 Node 启动本地服务器，在浏览器打开 <code>http://localhost:8000</code> 即可正常发送 <code>Referer</code>。</p>
+          <pre><code># 方式 A：Python 3（macOS / Linux / Windows 通用）
+python3 -m http.server 8000
+
+# 方式 B：Node.js 静态服务
+npx --yes serve -l 8000 .</code></pre>
+        </li>
+
+        <li>
+          <h4>GitHub Pages 免费公网部署</h4>
+          <p>新建一个 GitHub 仓库（如 <code>china-map-explorer</code>），把 <code>index.html</code> 推送到 <code>main</code> 分支；进入仓库 <strong>Settings → Pages</strong>，将 Source 选为 <strong>Deploy from a branch → main / (root)</strong>，保存后约 1 分钟即可通过 <code>https://&lt;用户名&gt;.github.io/china-map-explorer/</code> 访问。</p>
+          <pre><code>git init
+git add index.html
+git commit -m "init: multi-source leaflet map explorer"
+git branch -M main
+git remote add origin https://github.com/&lt;你的用户名&gt;/china-map-explorer.git
+git push -u origin main</code></pre>
+        </li>
+
+        <li>
+          <h4>Cloudflare Pages / Vercel 一键托管</h4>
+          <p>直接登录 Cloudflare Pages 或 Vercel，关联上述 GitHub 仓库即可，<strong>Build command 留空</strong>、<strong>Output directory 填 <code>/</code>（根目录）</strong>。全球 CDN 节点自带 HTTPS 证书，可稳定承载静态页面。</p>
+        </li>
+
+        <li>
+          <h4>生产服务器 Nginx 托管 + 瓦片反向代理与缓存（推荐）</h4>
+          <p>如果希望彻底解决腾讯 <code>Referer</code> 防盗链、百度并发限流与部分内网/跨域问题，可在 Nginx 中配置静态站点与轻量代理缓存，让前端统一请求同源路径并自动补全上游请求头。</p>
+          <pre><code>proxy_cache_path /var/cache/nginx/tiles levels=1:2 keys_zone=tile_cache:100m
+                 max_size=5g inactive=7d use_temp_path=off;
+
+server {
+    listen 80;
+    server_name map.example.com;
+    root /var/www/china-map-explorer;
+    index index.html;
+
+    # 托管单文件工作台
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 代理腾讯瓦片（补全 Referer 并缓存 7 天）
+    location ~ ^/proxy/tx/(\d+)/(.+)$ {
+        proxy_pass https://rt$1.map.gtimg.com/$2$is_args$args;
+        proxy_set_header Referer "https://map.qq.com/";
+        proxy_set_header Host rt$1.map.gtimg.com;
+        proxy_cache tile_cache;
+        proxy_cache_valid 200 7d;
+        add_header X-Cache-Status $upstream_cache_status;
+    }
+
+    # 代理百度栅格瓦片（缓解限流）
+    location ~ ^/proxy/bd/(\d+)/(.+)$ {
+        proxy_pass https://maponline$1.bdimg.com/$2$is_args$args;
+        proxy_set_header Referer "https://map.baidu.com/";
+        proxy_set_header Host maponline$1.bdimg.com;
+        proxy_cache tile_cache;
+        proxy_cache_valid 200 7d;
+    }
+}</code></pre>
+        </li>
+      </ol>
+
+      <div class="three-col">
+        <div class="col-item accent">
+          <h4>关于 OSM 403 拦截</h4>
+          <p>请勿在 <code>&lt;meta name="referrer"&gt;</code> 或 <code>&lt;img&gt;</code> 上设置 <code>no-referrer</code>，并通过正式 HTTP/HTTPS 域名访问。高频商用请自建瓦片服务或改用有商业授权的服务商。</p>
+        </div>
+        <div class="col-item teal">
+          <h4>HTTPS 混合内容</h4>
+          <p>将站点部署到 HTTPS 域名后，所有瓦片、OSRM 导航（<code>https://router.project-osrm.org</code>）与 Nominatim 搜索必须全部保持 <code>https://</code>，避免浏览器拦截。</p>
+        </div>
+        <div class="col-item amber">
+          <h4>合规与 SLA 提示</h4>
+          <p>高德、腾讯、百度、Google 的公开免 Key 瓦片均无官方 SLA 保障，仅适合学习、原型演示或个人工具；正式商业产品请申请官方 API Key 并遵守各平台服务条款与署名要求。</p>
+        </div>
+      </div>
+
+      <p class="callout">
+        <strong>快速排查建议：</strong>部署后按 <code>F12</code> 打开浏览器 Network 面板筛选 <code>tile</code> 或 <code>png</code>：返回 <code>403</code> 通常是 Referer 问题；返回 <code>429</code>/超时通常是单 IP 并发限流（启用 Nginx <code>proxy_cache</code> 可降低 90% 以上回源）；若图层位置偏移 300–600 米，请确认工作台左上角「自动坐标纠偏」开关已开启。
+      </p>
+    </section>
+
+    <section class="sec">
+      <h2>参考来源</h2>
+      <ol class="sources-list">
+        <li><a href="https://wiki.openstreetmap.org/wiki/Raster_tile_providers" target="_blank" rel="noopener noreferrer">OpenStreetMap Wiki — Raster tile providers</a></li>
+        <li><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">日本国土地理院 — 地理院タイル一覧</a></li>
+        <li><a href="https://www.esri.com/arcgis-blog/products/arcgis-living-atlas/announcements/sunsetting-legacy-basemaps" target="_blank" rel="noopener noreferrer">Esri ArcGIS Blog — Sunsetting Legacy Basemaps &amp; 服务地址列表</a></li>
+        <li><a href="https://juejin.cn/post/7685601627438923786" target="_blank" rel="noopener noreferrer">腾讯地图瓦片接入方案：实测层级上限与 MIME 陷阱（掘金，2026-09）</a></li>
+        <li><a href="https://blog.csdn.net/weixin_34116482/article/details/171244986" target="_blank" rel="noopener noreferrer">Leaflet 加载百度地图底图的坐标系转换与子域优化（CSDN，2026-11）</a></li>
+        <li><a href="https://project-osrm.org/docs/v5.5.1/api/" target="_blank" rel="noopener noreferrer">OSRM API Documentation — Route Service</a></li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>
